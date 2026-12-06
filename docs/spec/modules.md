@@ -175,6 +175,7 @@ App: MyApp (com.example.app)
 - `--timeout <seconds>` - 文件上传完成后等待处理的最长时间，默认 600 秒
 - `--poll-interval <seconds>` - 解析轮询间隔，默认 3 秒
 - `--no-wait` - 文件上传成功后立即返回上传 key
+- `--no-qr` - 不在终端显示安装二维码
 
 **安装类型判断逻辑**:
 
@@ -195,14 +196,25 @@ App: MyApp (com.example.app)
 **输出**:
 
 ```bash
-# 默认
-{"success":true,"buildKey":"xxx","buildVersion":"1.0.0","buildBuildVersion":"1"}
+# 默认（人类可读，真人与 Agent 共用）
+✔ Upload and processing completed
+App: Demo
+Version: 1.0.0 (Build 1)
+Build Key: <buildKey>
+Install: https://www.pgyer.com/<buildKey>
+URL: https://www.pgyer.com/<shortcut>
+Note: installing needs this app's install password      # 安装方式为密码安装时
+Note: only testers invited to this app can install it    # 安装方式为邀请安装时
+<终端二维码>                                              # 见下方规则
 
-# --human
-✔ Upload successful!
-  Version: 1.0.0 (Build 1)
-  URL: https://www.pgyer.com/xxx
+# --json（只新增 installUrl、installType，原有字段不变）
+{"success":true,"status":"published","buildKey":"xxx",...,"url":"https://www.pgyer.com/<shortcut>","installUrl":"https://www.pgyer.com/<buildKey>","installType":"password"}
 ```
+
+- `Install` / `installUrl`：这一版的安装页 `https://www.pgyer.com/<buildKey>`，总是指向刚上传的包；`URL` / `url` 是应用下载页，显示应用的当前版本。
+- 安装方式：传了 `--install-type`、`--invite-install` 或密码时用传入的值；否则发布后查询一次（规则同 [MCP 服务器](./mcp.md#upload_app) 的 `installType`），查询失败不影响上传结果，只是不输出。
+- 终端二维码（内容为 `Install` 链接）只在同时满足以下条件时显示：默认人类可读输出、stdout 是终端（TTY）、未识别到 AI Agent（见 [配置管理](./config.md#agent-识别)）、未使用 `--no-qr`、终端宽度放得下整个二维码（折行的二维码无法扫描）。Agent 读取命令输出时不是 TTY，因此不会收到二维码字符画。二维码使用零依赖的 `uqr` 生成 Unicode 半块字符。
+- `pgyer uploads status` / `uploads wait` 的输出同样新增 `installUrl`。
 
 快速上传由 `getCOSToken`、向动态 COS endpoint 流式上传、`buildInfo` 轮询三步组成。存储上传返回任意 2xx 即成功；`buildInfo` 返回 1246/1247 表示继续解析。详细规则见 [API 2.0 能力扩展](./api2-expansion.md)。
 

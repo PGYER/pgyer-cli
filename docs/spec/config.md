@@ -14,6 +14,17 @@
 |--------|------|--------|
 | `PGYER_API_KEY` | API Key 用于认证 | - |
 | `PGYER_OUTPUT_FORMAT` | 输出格式 `json` / `text` | `json` |
+| `PGYER_NO_AGENT_TAG` | 设为 `1` 或 `true` 时，User-Agent 不带 `(agent: <name>)` | - |
+
+### Agent 识别
+
+CLI 按下列顺序读取环境变量，判断是否由 AI Agent 调用，结果只写进 User-Agent 的 `(agent: <name>)`，用于统计，不参与鉴权，也不改变输出格式：
+
+1. `PGYER_NO_AGENT_TAG` 为 `1`/`true` → 不识别。
+2. `AI_AGENT`（Agent 用来报告自己名字的通用约定，例如 Claude Code 设为 `claude-code_<版本>_agent`）→ 取第一个 `_` 之前的部分。
+3. `CLAUDECODE=1` → `claude-code`；`CURSOR_AGENT` → `cursor`；`GEMINI_CLI` → `gemini-cli`；`CODEX_SANDBOX` → `codex`（后三者来自第三方检测库，不是官方文档，只作统计参考）。
+
+只判断上述变量是否存在以及 `AI_AGENT` 的值，不读取其他环境变量的值。名称清理规则同 [MCP 服务器](./mcp.md#user-agent)。
 
 ## 配置文件
 

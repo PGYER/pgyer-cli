@@ -37,4 +37,6 @@ export {
   type UploadStatusResult,
   type WaitForUploadOptions,
 } from './upload';
-export { CLI_VERSION, CLI_USER_AGENT, MCP_USER_AGENT } from './version';
+export { CLI_VERSION, CLI_USER_AGENT, MCP_USER_AGENT, mcpUserAgent } from './version';
+export { NO_AGENT_TAG_ENV, agentTagDisabled, cleanAgentName, detectAgent, withAgentTag } from './agent';
+export { INSTALL_TYPE_NAMES, installPageUrl, lookupInstallType, type InstallTypeName } from './apps';

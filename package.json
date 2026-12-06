@@ -1,6 +1,6 @@
 {
   "name": "@pgyer/cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "CLI and MCP server for the PGYER app distribution platform",
   "keywords": [
     "pgyer",
@@ -60,6 +60,7 @@
     "open": "^10.1.0",
     "ora": "^8.2.0",
     "picocolors": "^1.1.1",
+    "uqr": "^0.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

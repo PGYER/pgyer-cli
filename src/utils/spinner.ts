@@ -11,7 +11,11 @@ export class Spinner {
   constructor(text: string = '') {
     this.lastText = text;
     if (isHuman()) {
-      this.ora = ora(text);
+      // ora divides by the terminal width: a pseudo-terminal that reports a
+      // width of 0 (docker run -t or ssh -tt without a terminal) would make it
+      // clear lines forever. Such terminals get plain status lines instead.
+      const zeroWidth = process.stderr.isTTY && !process.stderr.columns;
+      this.ora = ora({ text, isEnabled: zeroWidth ? false : undefined });
     }
   }
 

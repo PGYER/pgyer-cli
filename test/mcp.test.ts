@@ -39,6 +39,7 @@ describe('pgyer MCP server', () => {
   let apkPath: string;
   let buildInfoCodes: number[] = [];
   let tokenError: number | undefined;
+  let demoOnFirstPage = false;
 
   before(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pgyer-mcp-'));
@@ -78,6 +79,15 @@ describe('pgyer MCP server', () => {
           return;
         }
         case '/apiv2/app/listMy':
+          if (demoOnFirstPage) {
+            ok(response, {
+              list: [app({ appKey: 'demo-app', buildKey: 'build-key', buildType: '2', buildName: 'Demo App', buildShortcutUrl: 'demo', buildIdentifier: 'com.example.demo' })],
+              count: '1',
+              pageCount: 1,
+              page: 1,
+            });
+            return;
+          }
           ok(response, form.get('page') === '2'
             ? { list: [app({ appKey: 'demo-app', buildKey: 'build-key', buildType: '2', buildName: 'Demo App', buildShortcutUrl: 'Demo' })], count: '2', pageCount: 2, page: 2 }
             : { list: [app({})], count: '2', pageCount: 2, page: 1 });
@@ -214,6 +224,8 @@ describe('pgyer MCP server', () => {
       agent.startsWith(`pgyer-mcp-server/${CLI_VERSION} pgyer-cli/${CLI_VERSION} Node/v`),
       agent
     );
+    // The MCP client's own name (clientInfo.name) tags the requests.
+    assert.ok(agent.endsWith(' (agent: pgyer-test)'), agent);
   });
 
   it('gets an app by appKey without its install password', async () => {
@@ -337,6 +349,7 @@ describe('pgyer MCP server', () => {
     assert.deepStrictEqual(build, {
       status: 'published',
       buildKey: 'build-key',
+      installUrl: 'https://www.pgyer.com/build-key',
       appName: 'Demo App',
       platform: 'Android',
       version: '1.2.3',
@@ -350,8 +363,13 @@ describe('pgyer MCP server', () => {
       fileSize: 14,
       createdAt: '2026-10-21 12:00:00',
       updateDescription: 'Release notes',
+      installType: 'password',
     });
-    assert.match(textOf(result), /Download page: https:\/\/www\.pgyer\.com\/demo/);
+    const summary = textOf(result).split('\n');
+    assert.strictEqual(summary[0], 'Install link for this build: https://www.pgyer.com/build-key');
+    assert.ok(summary.includes('App download page (shows the app\'s current version): https://www.pgyer.com/demo'));
+    assert.ok(summary.some((line) => /needs this app's install password/.test(line)));
+    assert.ok(summary.some((line) => /^Send the install link to the user/.test(line)));
 
     const token = fake.requests.filter((request) => request.path === '/apiv2/app/getCOSToken').at(-1)!;
     assert.deepStrictEqual(Object.fromEntries(token.form), {
@@ -387,12 +405,21 @@ describe('pgyer MCP server', () => {
       name: 'upload_app',
       arguments: { filePath: apkPath, processingTimeoutSeconds: 1 },
     });
-    assert.deepStrictEqual(structured(result), { status: 'processing', buildKey: 'upload-key' });
+    assert.deepStrictEqual(structured(result), {
+      status: 'processing',
+      buildKey: 'upload-key',
+      installUrl: 'https://www.pgyer.com/upload-key',
+    });
     assert.match(textOf(result), /get_upload_status/);
+    assert.match(textOf(result), /send the user the install link/);
 
     buildInfoCodes = [1247];
     let status = await client.callTool({ name: 'get_upload_status', arguments: { buildKey: 'upload-key' } });
-    assert.deepStrictEqual(structured(status), { status: 'processing', buildKey: 'upload-key' });
+    assert.deepStrictEqual(structured(status), {
+      status: 'processing',
+      buildKey: 'upload-key',
+      installUrl: 'https://www.pgyer.com/upload-key',
+    });
 
     status = await client.callTool({ name: 'get_upload_status', arguments: { buildKey: 'upload-key' } });
     assert.strictEqual(structured(status).status, 'published');
@@ -402,6 +429,43 @@ describe('pgyer MCP server', () => {
     status = await client.callTool({ name: 'get_upload_status', arguments: { buildKey: 'upload-key', waitSeconds: 5 } });
     assert.strictEqual(structured(status).status, 'published');
     buildInfoCodes = [];
+  });
+
+  it('looks up how a build can be installed when the upload did not set it', async () => {
+    demoOnFirstPage = true;
+    try {
+      const start = fake.requests.length;
+      const result = await client.callTool({ name: 'upload_app', arguments: { filePath: apkPath } });
+      const build = structured(result);
+      assert.strictEqual(build.installUrl, 'https://www.pgyer.com/build-key');
+      assert.strictEqual(build.installType, 'password');
+      assert.match(textOf(result), /needs this app's install password/);
+      assert.ok(!textOf(result).includes('secret-install-password'));
+      assert.ok(!JSON.stringify(build).includes('secret-install-password'));
+
+      const requests = fake.requests.slice(start);
+      const list = requests.filter((request) => request.path === '/apiv2/app/listMy');
+      assert.strictEqual(list.length, 1, 'only the first page of the app list');
+      const view = requests.find((request) => request.path === '/apiv2/app/view');
+      assert.strictEqual(view?.form.get('appKey'), 'demo-app');
+      assert.strictEqual(view?.form.get('buildKey'), 'build-key');
+
+      // get_upload_status describes the build the same way.
+      const status = structured(await client.callTool({ name: 'get_upload_status', arguments: { buildKey: 'build-key' } }));
+      assert.strictEqual(status.installType, 'password');
+    } finally {
+      demoOnFirstPage = false;
+    }
+  });
+
+  it('still returns the build when the install type cannot be read', async () => {
+    // The demo app is not on the first page of the app list here.
+    const result = await client.callTool({ name: 'upload_app', arguments: { filePath: apkPath } });
+    const build = structured(result);
+    assert.strictEqual(build.status, 'published');
+    assert.strictEqual(build.installUrl, 'https://www.pgyer.com/build-key');
+    assert.strictEqual(build.installType, undefined);
+    assert.ok(!/install password|invited/.test(textOf(result)));
   });
 
   it('returns API errors with the PGYER hint', async () => {

@@ -124,6 +124,7 @@ An upload sends only the settings you give. Without `--install-type`,
 | `--timeout <seconds>` | How long to wait for PGYER to process the build after the file is uploaded; defaults to `600` |
 | `--poll-interval <seconds>` | Set the build-processing poll interval; defaults to `3` |
 | `--no-wait` | Return after storage upload without waiting for PGYER processing |
+| `--no-qr` | Do not show the install QR code in the terminal |
 
 The legacy `--app-key` upload option is not supported by fast upload. PGYER
 associates the uploaded package with an app using its package identifier.
@@ -131,6 +132,14 @@ associates the uploaded package with an app using its package identifier.
 The file transfer itself has no overall time limit; it is aborted only when no
 data moves for 5 minutes. If processing takes longer than `--timeout`, the
 error shows the build key, and `pgyer uploads wait <key>` keeps waiting.
+
+Once the build is published, `Install` (`installUrl` with `--json`) is the
+install link of this build, `https://www.pgyer.com/<buildKey>`, which always
+installs the package just uploaded; `URL` is the app's download page, which
+shows the version the app is set to. For password or invite-only apps a note
+says so (the password is never printed). Run in a terminal, the command also
+shows a QR code of the install link to scan with a phone; it is left out when
+a script or an AI agent reads the output.
 
 ## Asynchronous Uploads
 
@@ -221,8 +230,8 @@ tool_timeout_sec = 900
 
 | Tool | What it does | Read-only | Overwrites state |
 | --- | --- | --- | --- |
-| `upload_app` | Uploads an .apk/.ipa/.hap and returns the download page and QR code; takes every upload setting and sends progress notifications | No | No |
-| `get_upload_status` | Checks a build by its buildKey (after a processing timeout) | Yes | No |
+| `upload_app` | Uploads an .apk/.ipa/.hap and returns the install link of this build, the app's download page and a QR code, asking the agent to hand the install link to the user; takes every upload setting and sends progress notifications | No | No |
+| `get_upload_status` | Checks a build by its buildKey (after a processing timeout) and returns its install link once ready | Yes | No |
 | `list_apps` | Lists apps, page by page | Yes | No |
 | `get_app` | Gets an app's details by appKey or shortcut | Yes | No |
 | `list_versions` | Lists an app's versions, page by page | Yes | No |
@@ -378,6 +387,13 @@ answer (such as a hijacked DNS page). To always use another address, set
 
 Every request carries a `pgyer-cli/<version> Node/<version>` User-Agent;
 requests made by `pgyer mcp` start with `pgyer-mcp-server/<version>`.
+
+When an AI agent runs the CLI, the User-Agent ends with `(agent: <name>)`, for
+example `(agent: claude-code)`, only so PGYER can count uploads started by
+agents. The name comes from the MCP client's own name or from the variables
+agents set (`AI_AGENT`, `CLAUDECODE`, `CURSOR_AGENT`, `GEMINI_CLI`,
+`CODEX_SANDBOX`); the CLI checks only these variables. Set
+`PGYER_NO_AGENT_TAG=1` to leave it out.
 
 ## Development
 

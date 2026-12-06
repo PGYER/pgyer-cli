@@ -120,12 +120,18 @@ pgyer upload ./app.ipa --pubstart 2026-08-01 --pubend 2026-12-31
 | `--timeout <seconds>` | 文件上传完成后等待蒲公英解析的最长时间，默认 `600` 秒 |
 | `--poll-interval <seconds>` | 设置构建解析轮询间隔，默认 `3` 秒 |
 | `--no-wait` | 文件上传成功后立即返回，不等待蒲公英解析 |
+| `--no-qr` | 不在终端显示安装二维码 |
 
 快速上传不支持旧版 `--app-key` 参数。蒲公英会根据安装包的包标识符，将新构建关联到
 对应应用。
 
 文件上传本身没有总时长限制（5 分钟内没有任何数据收发时才会中止）。解析超时后，
 错误信息会给出构建 key，可以用 `pgyer uploads wait <key>` 继续等待。
+
+发布完成后，输出中的 `Install`（`--json` 中为 `installUrl`）是这一版的安装链接
+`https://www.pgyer.com/<buildKey>`，总是安装刚上传的这个包；`URL` 是应用下载页，显示应用
+当前设置的版本。应用为密码安装或邀请安装时会附一行说明（不会输出密码）。在终端里直接运行时，
+还会显示安装链接的二维码，用手机扫码即可安装；输出被脚本或 AI Agent 读取时不显示。
 
 ## 异步上传
 
@@ -213,8 +219,8 @@ tool_timeout_sec = 900
 
 | 工具 | 作用 | 只读 | 覆盖已有状态 |
 | --- | --- | --- | --- |
-| `upload_app` | 上传 .apk/.ipa/.hap，返回下载页地址和二维码；支持全部上传设置，上传和解析期间发送进度通知 | 否 | 否 |
-| `get_upload_status` | 按 buildKey 查询解析结果（解析超时后使用） | 是 | 否 |
+| `upload_app` | 上传 .apk/.ipa/.hap，返回这一版的安装链接、应用下载页和二维码，并提示 Agent 把安装链接交给用户；支持全部上传设置，上传和解析期间发送进度通知 | 否 | 否 |
+| `get_upload_status` | 按 buildKey 查询解析结果（解析超时后使用），完成后同样返回安装链接 | 是 | 否 |
 | `list_apps` | 分页列出应用 | 是 | 否 |
 | `get_app` | 按 appKey 或短链接查询应用详情 | 是 | 否 |
 | `list_versions` | 分页列出应用的历史版本 | 是 | 否 |
@@ -366,6 +372,11 @@ API Key 只放在 POST 请求正文中，不会出现在任何 URL 里。CLI 依
 
 每个请求都带有 `pgyer-cli/<版本> Node/<版本>` 的 User-Agent；`pgyer mcp` 发出的请求以
 `pgyer-mcp-server/<版本>` 开头。
+
+由 AI Agent 调用时，User-Agent 末尾会加上 `(agent: <名称>)`，例如 `(agent: claude-code)`，
+只用于统计 Agent 发起的上传量。名称来自 MCP 客户端连接时报告的名字，或 Agent 设置的环境变量
+（`AI_AGENT`、`CLAUDECODE`、`CURSOR_AGENT`、`GEMINI_CLI`、`CODEX_SANDBOX`）；CLI 只判断这些
+变量，不读取其他环境变量。设置 `PGYER_NO_AGENT_TAG=1` 可以关闭。
 
 ## 本地开发
 
