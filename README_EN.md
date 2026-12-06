@@ -135,7 +135,8 @@ error shows the build key, and `pgyer uploads wait <key>` keeps waiting.
 
 Once the build is published, `Install` (`installUrl` with `--json`) is the
 install link of this build, `https://www.pgyer.com/<buildKey>`, which always
-installs the package just uploaded; `URL` is the app's download page, which
+installs the package just uploaded (`qrCodeUrl` with `--json` is a QR code
+image of it); `URL` is the app's download page, which
 shows the version the app is set to. For password or invite-only apps a note
 says so (the password is never printed). Run in a terminal, the command also
 shows a QR code of the install link to scan with a phone; it is left out when

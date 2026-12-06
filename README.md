@@ -129,7 +129,7 @@ pgyer upload ./app.ipa --pubstart 2026-08-01 --pubend 2026-12-31
 错误信息会给出构建 key，可以用 `pgyer uploads wait <key>` 继续等待。
 
 发布完成后，输出中的 `Install`（`--json` 中为 `installUrl`）是这一版的安装链接
-`https://www.pgyer.com/<buildKey>`，总是安装刚上传的这个包；`URL` 是应用下载页，显示应用
+`https://www.pgyer.com/<buildKey>`，总是安装刚上传的这个包（`--json` 中的 `qrCodeUrl` 是它的二维码图片）；`URL` 是应用下载页，显示应用
 当前设置的版本。应用为密码安装或邀请安装时会附一行说明（不会输出密码）。在终端里直接运行时，
 还会显示安装链接的二维码，用手机扫码即可安装；输出被脚本或 AI Agent 读取时不显示。
 

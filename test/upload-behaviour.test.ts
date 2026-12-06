@@ -446,6 +446,7 @@ describe('pgyer upload command', () => {
     let output = JSON.parse(result.stdout);
     assert.strictEqual(output.url, 'https://www.pgyer.com/demo');
     assert.strictEqual(output.installUrl, 'https://www.pgyer.com/build-key');
+    assert.strictEqual(output.qrCodeUrl, 'https://www.pgyer.com/app/qrcodeHistory/abc');
     assert.strictEqual(output.installType, 'invite');
     assert.ok(!result.stdout.includes('secret-view-password'));
     const view = fake.requests.slice(start).find((request) => request.path === '/apiv2/app/view');
@@ -458,6 +459,15 @@ describe('pgyer upload command', () => {
     output = JSON.parse(result.stdout);
     assert.strictEqual(output.installType, 'public');
     assert.ok(!fake.requests.slice(previous).some((request) => request.path === '/apiv2/app/view'));
+  });
+
+  it('gives the install link and QR code image when checking an upload later', async () => {
+    const result = await runCli(['uploads', 'status', 'build-key', '--json'], { PGYER_API_KEY: '' });
+    assert.strictEqual(result.code, 0, result.stderr);
+    const output = JSON.parse(result.stdout);
+    assert.strictEqual(output.status, 'published');
+    assert.strictEqual(output.installUrl, 'https://www.pgyer.com/build-key');
+    assert.strictEqual(output.qrCodeUrl, 'https://www.pgyer.com/app/qrcodeHistory/abc');
   });
 
   it('prints the install link without a QR code when the output is not a terminal', async () => {

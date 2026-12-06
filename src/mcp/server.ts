@@ -74,7 +74,7 @@ const buildOutput = z.object({
   shortcut: z.string().optional(),
   downloadPageUrl: z.string().optional()
     .describe('App download page; it shows the app\'s current version, which may be another build'),
-  qrCodeUrl: z.string().optional().describe('QR code image of the download page'),
+  qrCodeUrl: z.string().optional().describe('QR code image (PNG) that opens the install page of this build'),
   installType: INSTALL_TYPE.optional()
     .describe('Who can install: public, password (needs the app\'s install password) or invite (invited testers only)'),
   fileName: z.string().optional(),

@@ -246,6 +246,7 @@ export function registerUploadCommand(cli: CAC): void {
             shortcut: data.buildShortcutUrl,
             url,
             installUrl,
+            qrCodeUrl: data.buildQRCodeURL || undefined,
             installType,
           });
         }
