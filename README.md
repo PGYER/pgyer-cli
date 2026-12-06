@@ -112,7 +112,7 @@ pgyer upload ./app.ipa --pubstart 2026-08-01 --pubend 2026-12-31
 | `--install-type <type>` | 安装方式：`public`、`password` 或 `invite`；默认保持应用当前设置 |
 | `--password <password>` | 使用密码安装 |
 | `--password-env [name]` | 从环境变量读取密码，默认读取 `PGYER_INSTALL_PASSWORD` |
-| `--invite-install` | 限制为受邀用户安装 |
+| `--invite-install` | 邀请安装：只有应用所属账户和已接受邀请的开发成员登录后可以安装，测试成员不能安装 |
 | `--pubstart <YYYY-MM-DD>` | 设置安装有效期开始日期 |
 | `--pubend <YYYY-MM-DD>` | 设置安装有效期结束日期 |
 | `--short <shortcut>` | 设置渠道短链接 |
@@ -160,46 +160,47 @@ pgyer uploads wait "$UPLOAD_KEY" \
 
 `pgyer mcp` 在 stdio 上启动 [MCP](https://modelcontextprotocol.io) 服务器，让 AI 客户端
 直接上传安装包、查询应用和版本。认证方式与 CLI 相同：优先读取 `PGYER_API_KEY`，
-否则使用 `pgyer auth login` 保存的凭证。API Key 可在
-[蒲公英 API 页面](https://www.pgyer.com/account/api) 获取。
+否则使用 `pgyer auth login` 保存的凭证。
 
-下面的配置使用 `npx -y @pgyer/cli mcp`，无需预先安装。已全局安装 CLI 并登录时，
-也可以把命令换成 `pgyer mcp` 并省略 `PGYER_API_KEY`。旧配置中的
-`npx -y pgyer-mcp-server` 会启动同一个服务器，可以继续使用。
-
-**Claude Code**
+先在自己的终端窗口中登录（不要让 Agent 代为运行）。API Key 会保存在本机，客户端配置中
+无需填写：
 
 ```bash
-claude mcp add pgyer --env PGYER_API_KEY=<your_api_key> -- npx -y @pgyer/cli mcp
+npx -y @pgyer/cli auth login
 ```
 
-**Claude Desktop**（`claude_desktop_config.json`）与 **Cursor**（`~/.cursor/mcp.json` 或项目内 `.cursor/mcp.json`）
+下面的配置使用 `npx -y @pgyer/cli mcp`，无需预先安装。已全局安装 CLI 时，也可以把命令
+换成 `pgyer mcp`。旧配置中的 `npx -y pgyer-mcp-server` 会启动同一个服务器，可以继续使用。
+
+**Claude Code**（`--scope user` 让所有项目都能使用；不加时只对当前项目生效）
+
+```bash
+claude mcp add --scope user pgyer -- npx -y @pgyer/cli mcp
+```
+
+**Claude Desktop**（`claude_desktop_config.json`）与 **Cursor**（`~/.cursor/mcp.json`）。
+文件中已有 `mcpServers` 时，只添加 `pgyer` 这一项，不要覆盖整个文件：
 
 ```json
 {
   "mcpServers": {
     "pgyer": {
       "command": "npx",
-      "args": ["-y", "@pgyer/cli", "mcp"],
-      "env": { "PGYER_API_KEY": "<your_api_key>" }
+      "args": ["-y", "@pgyer/cli", "mcp"]
     }
   }
 }
 ```
 
-**VS Code**（`.vscode/mcp.json`，启动时提示输入 API Key）
+**VS Code**（用户级 MCP 配置，或项目内 `.vscode/mcp.json`）
 
 ```json
 {
-  "inputs": [
-    { "type": "promptString", "id": "pgyer-api-key", "description": "PGYER API Key", "password": true }
-  ],
   "servers": {
     "pgyer": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@pgyer/cli", "mcp"],
-      "env": { "PGYER_API_KEY": "${input:pgyer-api-key}" }
+      "args": ["-y", "@pgyer/cli", "mcp"]
     }
   }
 }
@@ -211,9 +212,14 @@ claude mcp add pgyer --env PGYER_API_KEY=<your_api_key> -- npx -y @pgyer/cli mcp
 [mcp_servers.pgyer]
 command = "npx"
 args = ["-y", "@pgyer/cli", "mcp"]
-env = { PGYER_API_KEY = "<your_api_key>" }
 tool_timeout_sec = 900
 ```
+
+无法打开浏览器登录的机器（例如远程服务器）可以改用环境变量 `PGYER_API_KEY`，写在
+用户级配置中，例如 `claude mcp add --scope user pgyer --env PGYER_API_KEY=<your_api_key> -- npx -y @pgyer/cli mcp`。
+不要把 API Key 写进项目目录中的 MCP 配置（如 `.cursor/mcp.json`、`.vscode/mcp.json`、
+`.mcp.json`），这些文件可能会随代码提交。API Key 可在
+[蒲公英 API 页面](https://www.pgyer.com/account/api) 获取。
 
 ### MCP 工具
 

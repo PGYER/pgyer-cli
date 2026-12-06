@@ -465,7 +465,7 @@ describe('pgyer MCP server', () => {
     assert.strictEqual(build.status, 'published');
     assert.strictEqual(build.installUrl, 'https://www.pgyer.com/build-key');
     assert.strictEqual(build.installType, undefined);
-    assert.ok(!/install password|invited/.test(textOf(result)));
+    assert.ok(!/install password|tester members/.test(textOf(result)));
   });
 
   it('returns API errors with the PGYER hint', async () => {

@@ -116,7 +116,7 @@ An upload sends only the settings you give. Without `--install-type`,
 | `--install-type <type>` | `public`, `password` or `invite`; by default the app keeps its current setting |
 | `--password <password>` | Use password-protected installation |
 | `--password-env [name]` | Read the password from an environment variable; defaults to `PGYER_INSTALL_PASSWORD` |
-| `--invite-install` | Restrict installation to invited users |
+| `--invite-install` | Invite install: only the app's own account and developer members who accepted the invitation can install, signed in; tester members cannot |
 | `--pubstart <YYYY-MM-DD>` | Set the installation-validity start date |
 | `--pubend <YYYY-MM-DD>` | Set the installation-validity end date |
 | `--short <shortcut>` | Set a channel shortcut |
@@ -171,47 +171,49 @@ publishes the build or the configured timeout expires.
 `pgyer mcp` starts an [MCP](https://modelcontextprotocol.io) server on stdio,
 so AI clients can upload packages and look up apps and versions. It
 authenticates like the CLI: `PGYER_API_KEY` first, then the credentials saved
-by `pgyer auth login`. Get an API key from the
-[PGYER API page](https://www.pgyer.com/account/api).
+by `pgyer auth login`.
 
-The snippets below run `npx -y @pgyer/cli mcp`, which needs no installation.
-With the CLI installed globally and logged in, you can use `pgyer mcp` instead
-and leave out `PGYER_API_KEY`. Existing configurations that run
-`npx -y pgyer-mcp-server` start the same server and keep working.
-
-**Claude Code**
+Sign in first, in your own terminal window (do not ask the agent to run it).
+The API key is saved on this computer, so client configurations do not need it:
 
 ```bash
-claude mcp add pgyer --env PGYER_API_KEY=<your_api_key> -- npx -y @pgyer/cli mcp
+npx -y @pgyer/cli auth login
 ```
 
-**Claude Desktop** (`claude_desktop_config.json`) and **Cursor** (`~/.cursor/mcp.json` or `.cursor/mcp.json` in a project)
+The snippets below run `npx -y @pgyer/cli mcp`, which needs no installation.
+With the CLI installed globally, you can use `pgyer mcp` instead. Existing
+configurations that run `npx -y pgyer-mcp-server` start the same server and
+keep working.
+
+**Claude Code** (`--scope user` makes it available in all projects; without it, it works only in the current project)
+
+```bash
+claude mcp add --scope user pgyer -- npx -y @pgyer/cli mcp
+```
+
+**Claude Desktop** (`claude_desktop_config.json`) and **Cursor** (`~/.cursor/mcp.json`).
+If the file already has `mcpServers`, add the `pgyer` entry to it instead of replacing the file:
 
 ```json
 {
   "mcpServers": {
     "pgyer": {
       "command": "npx",
-      "args": ["-y", "@pgyer/cli", "mcp"],
-      "env": { "PGYER_API_KEY": "<your_api_key>" }
+      "args": ["-y", "@pgyer/cli", "mcp"]
     }
   }
 }
 ```
 
-**VS Code** (`.vscode/mcp.json`; prompts for the API key on start)
+**VS Code** (user-level MCP configuration, or `.vscode/mcp.json` in a project)
 
 ```json
 {
-  "inputs": [
-    { "type": "promptString", "id": "pgyer-api-key", "description": "PGYER API Key", "password": true }
-  ],
   "servers": {
     "pgyer": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@pgyer/cli", "mcp"],
-      "env": { "PGYER_API_KEY": "${input:pgyer-api-key}" }
+      "args": ["-y", "@pgyer/cli", "mcp"]
     }
   }
 }
@@ -223,9 +225,16 @@ claude mcp add pgyer --env PGYER_API_KEY=<your_api_key> -- npx -y @pgyer/cli mcp
 [mcp_servers.pgyer]
 command = "npx"
 args = ["-y", "@pgyer/cli", "mcp"]
-env = { PGYER_API_KEY = "<your_api_key>" }
 tool_timeout_sec = 900
 ```
+
+On a machine where you cannot sign in with a browser, such as a remote server,
+set `PGYER_API_KEY` in a user-level configuration instead, for example
+`claude mcp add --scope user pgyer --env PGYER_API_KEY=<your_api_key> -- npx -y @pgyer/cli mcp`.
+Do not put the API key in MCP configuration inside the project folder (such as
+`.cursor/mcp.json`, `.vscode/mcp.json` or `.mcp.json`): those files may be
+committed with the code. Get an API key from the
+[PGYER API page](https://www.pgyer.com/account/api).
 
 ### MCP tools
 

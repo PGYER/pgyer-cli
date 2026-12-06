@@ -77,7 +77,7 @@ pgyer-mcp-server/<cli version> pgyer-cli/<cli version> Node/<process.version> (a
 Install link for this build: https://www.pgyer.com/<buildKey>
 <appName> <version> (PGYER build <n>) is published on PGYER.
 Installing it needs this app's install password, which PGYER does not return here.   ← installType=password 时
-Only testers invited to this app can install it.                                         ← installType=invite 时
+Only the app's own account and developer members who accepted the invitation can install it, signed in to PGYER; tester members cannot.   ← installType=invite 时
 App download page (shows the app's current version): https://www.pgyer.com/<shortcut>
 QR code: <qrCodeUrl>
 Send the install link to the user as it is: they may be reading this on a phone and can tap it to install the build.

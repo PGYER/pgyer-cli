@@ -36,7 +36,7 @@ interface UploadCliOptions {
 
 const INSTALL_NOTES: Partial<Record<InstallTypeName, string>> = {
   password: "Note: installing needs this app's install password",
-  invite: 'Note: only testers invited to this app can install it',
+  invite: "Note: only the app's own account and its developer members (signed in) can install it; tester members cannot",
 };
 
 /**
