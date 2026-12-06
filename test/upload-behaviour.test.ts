@@ -378,6 +378,17 @@ describe('pgyer upload command', () => {
         sendJson(response, { code: 1022, message: 'Storage is full' });
         return;
       }
+      if (request.path === '/apiv2/app/listMy') {
+        ok(response, {
+          list: [{ appKey: 'demo-app', buildKey: 'build-key', buildType: '2', buildIdentifier: 'com.example.demo', buildShortcutUrl: 'demo' }],
+          pageCount: 1,
+        });
+        return;
+      }
+      if (request.path === '/apiv2/app/view') {
+        ok(response, { buildKey: 'build-key', buildInstallType: '3', buildPassword: 'secret-view-password' });
+        return;
+      }
       upload(request, response);
     });
     baseUrl = fake.baseUrl;
@@ -426,6 +437,37 @@ describe('pgyer upload command', () => {
     });
     assert.notStrictEqual(result.code, 0);
     assert.match(result.stderr, /--password can only be used with --install-type password/);
+  });
+
+  it('gives the install link of this build and how it can be installed', async () => {
+    const start = fake.requests.length;
+    let result = await runCli(['upload', apkPath, '--json'], { PGYER_API_KEY: '' });
+    assert.strictEqual(result.code, 0, result.stderr);
+    let output = JSON.parse(result.stdout);
+    assert.strictEqual(output.url, 'https://www.pgyer.com/demo');
+    assert.strictEqual(output.installUrl, 'https://www.pgyer.com/build-key');
+    assert.strictEqual(output.installType, 'invite');
+    assert.ok(!result.stdout.includes('secret-view-password'));
+    const view = fake.requests.slice(start).find((request) => request.path === '/apiv2/app/view');
+    assert.strictEqual(view?.form.get('appKey'), 'demo-app');
+
+    // An install type given on the command line is used as it is.
+    const previous = fake.requests.length;
+    result = await runCli(['upload', apkPath, '--install-type', 'public', '--json'], { PGYER_API_KEY: '' });
+    assert.strictEqual(result.code, 0, result.stderr);
+    output = JSON.parse(result.stdout);
+    assert.strictEqual(output.installType, 'public');
+    assert.ok(!fake.requests.slice(previous).some((request) => request.path === '/apiv2/app/view'));
+  });
+
+  it('prints the install link without a QR code when the output is not a terminal', async () => {
+    const result = await runCli(['upload', apkPath], { PGYER_API_KEY: '' });
+    assert.strictEqual(result.code, 0, result.stderr);
+    assert.match(result.stdout, /^Install: https:\/\/www\.pgyer\.com\/build-key$/m);
+    assert.match(result.stdout, /^URL: https:\/\/www\.pgyer\.com\/demo$/m);
+    assert.match(result.stdout, /^Note: only testers invited to this app can install it$/m);
+    assert.ok(!/[\u2580\u2584\u2588]/.test(result.stdout), 'no QR block art');
+    assert.ok(!result.stdout.includes('Scan with a phone'));
   });
 
   it('prints the PGYER hint for API errors', async () => {

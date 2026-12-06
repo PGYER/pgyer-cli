@@ -32,10 +32,16 @@ stdout 只能输出 MCP 协议消息：
 `pgyer mcp` 发出的所有请求（API 与 COS 上传）使用：
 
 ```text
-pgyer-mcp-server/<cli version> pgyer-cli/<cli version> Node/<process.version>
+pgyer-mcp-server/<cli version> pgyer-cli/<cli version> Node/<process.version> (agent: <name>)
 ```
 
-蒲公英服务端按第一个产品标识区分上传来源。CLI 命令仍使用 `pgyer-cli/<version> Node/<process.version>`。
+蒲公英服务端按第一个产品标识区分上传来源。CLI 命令仍使用 `pgyer-cli/<version> Node/<process.version>`，同样可能带 `(agent: <name>)`。
+
+`(agent: <name>)` 只用于统计有多少上传由 AI Agent 发起，不参与任何鉴权：
+
+- `pgyer mcp` 优先使用客户端在 `initialize` 时报告的 `clientInfo.name`（例如 `claude-code`、`cursor-vscode`），每次请求时读取，因此握手完成后的所有请求都带上它；客户端没有报告名称时，按 CLI 的环境变量规则识别（见 [配置管理](./config.md#agent-识别)）。
+- 名称统一转为小写，只保留 `a-z`、`0-9`、`.`、`-`，其他字符替换为 `-`，最长 40 个字符；清理后为空则不加。
+- 设置 `PGYER_NO_AGENT_TAG=1`（或 `true`）时不加这一段。
 
 ## 工具
 
@@ -59,15 +65,32 @@ pgyer-mcp-server/<cli version> pgyer-cli/<cli version> Node/<process.version>
 
 行为与 CLI 快速上传一致（见 [API 2.0 能力扩展](./api2-expansion.md)）：只发送用户设置的字段，单独设置密码视为密码安装。
 
-输出（`structuredContent`）：`status`（`published` 或 `processing`）、`buildKey`、`appName`、`platform`、`version`、`versionCode`、`buildNumber`、`identifier`、`shortcut`、`downloadPageUrl`（`https://www.pgyer.com/<buildShortcutUrl>`）、`qrCodeUrl`、`fileName`、`fileSize`、`createdAt`、`updateDescription`。
+输出（`structuredContent`）：`status`（`published` 或 `processing`）、`buildKey`、`installUrl`、`appName`、`platform`、`version`、`versionCode`、`buildNumber`、`identifier`、`shortcut`、`downloadPageUrl`（`https://www.pgyer.com/<buildShortcutUrl>`）、`qrCodeUrl`、`installType`、`fileName`、`fileSize`、`createdAt`、`updateDescription`。
 
-处理超时不视为失败：返回 `status=processing` 与 `buildKey`，提示稍后调用 `get_upload_status`。
+- `installUrl`：这一版的安装页 `https://www.pgyer.com/<buildKey>`。这一版就是应用的当前版本时，网站会跳转到应用下载页；不是时，页面直接显示这一版。因此它总是指向刚上传的包，而 `downloadPageUrl` 显示的是应用的当前版本（可能被设置为别的版本）。`processing` 时也返回，处理完成后即可打开。
+- `installType`：`public`/`password`/`invite`。调用时传了 `installType`（或只传了 `password`）就用传入的值；否则发布后用 `/apiv2/app/listMy` 第 1 页（按上传时间倒序，刚上传的应用在最前面）找到 appKey，再用 `/apiv2/app/view` 读取安装方式。任何一步失败都不影响上传结果，只是不返回该字段。不返回安装密码。
+
+返回的第一段文字（`content[0].text`）面向 Agent，第一行就是安装链接，并要求 Agent 把它原样发给用户：
+
+```text
+Install link for this build: https://www.pgyer.com/<buildKey>
+<appName> <version> (PGYER build <n>) is published on PGYER.
+Installing it needs this app's install password, which PGYER does not return here.   ← installType=password 时
+Only testers invited to this app can install it.                                         ← installType=invite 时
+App download page (shows the app's current version): https://www.pgyer.com/<shortcut>
+QR code: <qrCodeUrl>
+Send the install link to the user as it is: they may be reading this on a phone and can tap it to install the build.
+```
+
+工具说明与服务器 `instructions` 同样写明：上传完成后把安装链接交给用户。
+
+处理超时不视为失败：返回 `status=processing`、`buildKey` 与 `installUrl`，文字提示 Agent 稍后调用 `get_upload_status`（可设 `waitSeconds`），处理完成后再把安装链接交给用户。
 
 进度：如果客户端在请求 `_meta.progressToken` 中提供了 token，服务器发送 `notifications/progress`（total=100）：获取凭证 1%，文件上传 1–89%（按字节，最多每 5% 一次），等待处理 90–99%（按已等待时间占处理超时的比例），发布完成 100%。客户端取消请求时中止上传或轮询。
 
 ### `get_upload_status`
 
-输入：`buildKey`、`waitSeconds`（0–600，默认 0 表示只查询一次）。输出同 `upload_app`。
+输入：`buildKey`、`waitSeconds`（0–600，默认 0 表示只查询一次）。输出与返回文字同 `upload_app`；`installType` 按同样的方式在发布后查询。
 
 ### `list_apps`
 

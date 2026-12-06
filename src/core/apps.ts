@@ -1,4 +1,4 @@
-import { type ApiClient } from './api';
+import { type ApiClient, WEB_URL } from './api';
 
 /** Platform name for PGYER's buildType ("1" iOS, "2" Android, "3" HarmonyOS). */
 export function platformName(buildType: unknown): 'iOS' | 'Android' | 'HarmonyOS' | 'Unknown' {
@@ -73,6 +73,58 @@ export async function findAppKeyByShortcut(
     }
   }
   return fallback;
+}
+
+/**
+ * Install page of one build: https://www.pgyer.com/<buildKey>. PGYER
+ * redirects it to the app's download page when the build is the app's
+ * current version and shows that build otherwise, so it always installs the
+ * build it names.
+ */
+export function installPageUrl(buildKey: string): string {
+  return `${WEB_URL}/${buildKey}`;
+}
+
+export type InstallTypeName = 'public' | 'password' | 'invite';
+
+/** PGYER's buildInstallType values: 1 public, 2 password, 3 invite. */
+export const INSTALL_TYPE_NAMES: Readonly<Record<string, InstallTypeName>> = {
+  1: 'public',
+  2: 'password',
+  3: 'invite',
+};
+
+/**
+ * Reads how a build that was just published can be installed. The upload
+ * result has no install type, so this finds the appKey on the first page of
+ * the app list (newest uploads first) and reads /apiv2/app/view. It only
+ * helps describe the build: any failure returns undefined, never an error.
+ * The install password that /apiv2/app/view also returns is not kept.
+ */
+export async function lookupInstallType(
+  api: ApiClient,
+  build: { buildKey: string; buildShortcutUrl?: string; buildIdentifier?: string; buildType?: number | string },
+  signal?: AbortSignal
+): Promise<InstallTypeName | undefined> {
+  if (!build.buildShortcutUrl) return undefined;
+  try {
+    const appKey = await findAppKeyByShortcut(
+      api,
+      build.buildShortcutUrl,
+      { identifier: build.buildIdentifier, buildType: build.buildType },
+      1,
+      signal
+    );
+    if (!appKey) return undefined;
+    const detail = await api.request<{ buildInstallType?: number | string }>({
+      path: '/apiv2/app/view',
+      params: { appKey, buildKey: build.buildKey },
+      signal,
+    });
+    return INSTALL_TYPE_NAMES[String(detail?.buildInstallType)];
+  } catch {
+    return undefined;
+  }
 }
 
 /** Current settings as returned by /apiv2/app/view. */

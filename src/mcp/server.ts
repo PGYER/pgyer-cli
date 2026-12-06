@@ -4,11 +4,15 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod';
 import { ApiClient, ApiError, WEB_URL } from '../core/api';
 import {
+  INSTALL_TYPE_NAMES,
   findAppKeyByShortcut,
+  installPageUrl,
+  lookupInstallType,
   normalizeShortcut,
   platformName,
   updateAppSettings,
   type AppSettingsChange,
+  type InstallTypeName,
 } from '../core/apps';
 import { loadConfig, type Config } from '../core/config';
 import {
@@ -18,12 +22,15 @@ import {
   type UploadBuildInfo,
   type UploadProgress,
 } from '../core/upload';
-import { CLI_VERSION, MCP_USER_AGENT } from '../core/version';
+import { CLI_VERSION, mcpUserAgent } from '../core/version';
 
 export interface PgyerMcpServerOptions {
   /** Reads the configuration for each tool call; defaults to PGYER_API_KEY, then the saved login. */
   loadConfig?: () => Config;
-  /** User-Agent of PGYER requests; defaults to pgyer-mcp-server/<version> pgyer-cli/<version> Node/<version> */
+  /**
+   * User-Agent of PGYER requests; defaults to pgyer-mcp-server/<version>
+   * pgyer-cli/<version> Node/<version>, plus "(agent: <client name>)"
+   */
   userAgent?: string;
   /** API servers to try in order; defaults to the configured or PGYER ones */
   servers?: string[];
@@ -34,7 +41,7 @@ export interface PgyerMcpServerOptions {
 }
 
 const INSTRUCTIONS = `PGYER (pgyer.com) distributes Android, iOS and HarmonyOS test builds to testers.
-- upload_app publishes a local .apk, .ipa or .hap file and returns its download page URL and QR code URL; share those with testers.
+- upload_app publishes a local .apk, .ipa or .hap file and returns an install link for that build. Send the install link to the user who asked for the build: they may be on a phone and can tap it to install.
 - An appKey identifies an app and a buildKey identifies one uploaded version. Get them from list_apps, get_app or list_versions.
 - A shortcut is the last part of a download page URL: https://www.pgyer.com/<shortcut>.
 - Settings you leave out keep their current values.`;
@@ -56,6 +63,8 @@ const buildOutput = z.object({
   status: z.enum(['published', 'processing'])
     .describe('published: ready to install. processing: PGYER is still processing; call get_upload_status later.'),
   buildKey: z.string().describe('Key of this build (version)'),
+  installUrl: z.string().optional()
+    .describe('Install page of exactly this build. Send it to the user; it works once status is published.'),
   appName: z.string().optional(),
   platform: z.string().optional(),
   version: z.string().optional().describe('Version name from the package, e.g. 1.2.0'),
@@ -63,8 +72,11 @@ const buildOutput = z.object({
   buildNumber: z.string().optional().describe('PGYER build number of this upload'),
   identifier: z.string().optional().describe('Package name or bundle ID'),
   shortcut: z.string().optional(),
-  downloadPageUrl: z.string().optional().describe('Download page to share with testers'),
+  downloadPageUrl: z.string().optional()
+    .describe('App download page; it shows the app\'s current version, which may be another build'),
   qrCodeUrl: z.string().optional().describe('QR code image of the download page'),
+  installType: INSTALL_TYPE.optional()
+    .describe('Who can install: public, password (needs the app\'s install password) or invite (invited testers only)'),
   fileName: z.string().optional(),
   fileSize: z.number().optional().describe('Bytes'),
   createdAt: z.string().optional(),
@@ -163,10 +175,12 @@ function failure(error: unknown): ToolResult {
 }
 
 function buildFromInfo(status: BuildOutput['status'], buildKey: string, info?: UploadBuildInfo): BuildOutput {
-  if (!info) return { status, buildKey };
+  if (!info) return { status, buildKey, installUrl: installPageUrl(buildKey) };
+  const key = text(info.buildKey) ?? buildKey;
   return compact({
     status,
-    buildKey: text(info.buildKey) ?? buildKey,
+    buildKey: key,
+    installUrl: installPageUrl(key),
     appName: text(info.buildName),
     platform: info.buildType !== undefined ? platformName(info.buildType) : undefined,
     version: text(info.buildVersion),
@@ -183,21 +197,33 @@ function buildFromInfo(status: BuildOutput['status'], buildKey: string, info?: U
   });
 }
 
+const INSTALL_NOTES: Partial<Record<InstallTypeName, string>> = {
+  password: 'Installing it needs this app\'s install password, which PGYER does not return here.',
+  invite: 'Only testers invited to this app can install it.',
+};
+
 function buildSummary(build: BuildOutput, timeoutSeconds?: number): string {
   if (build.status === 'processing') {
     const waited = timeoutSeconds ? ` after ${timeoutSeconds} seconds` : '';
     return `The file is uploaded, but PGYER is still processing the build${waited}. ` +
-      `Call get_upload_status with buildKey ${build.buildKey} later to get the download page.`;
+      `Call get_upload_status with buildKey ${build.buildKey} later (waitSeconds lets it keep checking), ` +
+      'then send the user the install link it returns.';
   }
   const name = [build.appName, build.version].filter(Boolean).join(' ') || 'The build';
   const number = build.buildNumber ? ` (PGYER build ${build.buildNumber})` : '';
-  const lines = [`${name}${number} is published on PGYER.`];
-  if (build.downloadPageUrl) lines.push(`Download page: ${build.downloadPageUrl}`);
+  const lines: string[] = [];
+  if (build.installUrl) lines.push(`Install link for this build: ${build.installUrl}`);
+  lines.push(`${name}${number} is published on PGYER.`);
+  const note = build.installType ? INSTALL_NOTES[build.installType] : undefined;
+  if (note) lines.push(note);
+  if (build.downloadPageUrl) lines.push(`App download page (shows the app's current version): ${build.downloadPageUrl}`);
   if (build.qrCodeUrl) lines.push(`QR code: ${build.qrCodeUrl}`);
+  if (build.installUrl) {
+    lines.push('Send the install link to the user as it is: they may be reading this on a phone and can tap it to install the build.');
+  }
   return lines.join('\n');
 }
 
-const INSTALL_TYPE_NAMES: Record<string, AppOutput['installType']> = { 1: 'public', 2: 'password', 3: 'invite' };
 const LANGUAGE_NAMES: Record<string, AppOutput['language']> = { 1: 'zh', 2: 'en', 3: 'auto' };
 const VERSION_SOURCE_NAMES: Record<string, AppOutput['versionSource']> = { 1: 'pgyer', 2: 'app' };
 
@@ -300,7 +326,9 @@ export function createPgyerMcpServer(options: PgyerMcpServerOptions = {}): McpSe
     { name: 'pgyer', title: 'PGYER', version: CLI_VERSION, websiteUrl: 'https://www.pgyer.com' },
     { instructions: INSTRUCTIONS }
   );
-  const userAgent = options.userAgent ?? MCP_USER_AGENT;
+  // Read the client's name on every call: it is known once the client has
+  // connected, which happens before any tool call.
+  const userAgent = (): string => options.userAgent ?? mcpUserAgent(server.server.getClientVersion()?.name);
   const shortcutPages = options.shortcutSearchPages ?? 50;
 
   const currentConfig = (): Config => {
@@ -308,8 +336,26 @@ export function createPgyerMcpServer(options: PgyerMcpServerOptions = {}): McpSe
     if (!config.apiKey) throw new ToolInputError(AUTH_HELP);
     return config;
   };
-  const apiClient = (): ApiClient => new ApiClient(currentConfig(), { userAgent, servers: options.servers });
-  const uploader = (): FastUploader => new FastUploader(currentConfig(), { userAgent, servers: options.servers });
+  const apiClient = (): ApiClient => new ApiClient(currentConfig(), { userAgent: userAgent(), servers: options.servers });
+  const uploader = (): FastUploader =>
+    new FastUploader(currentConfig(), { userAgent: userAgent(), servers: options.servers });
+
+  /** Adds the install type: the one the caller set, else PGYER's. */
+  const withInstallType = async (
+    build: BuildOutput,
+    info: UploadBuildInfo | undefined,
+    requested: InstallTypeName | undefined,
+    signal: AbortSignal
+  ): Promise<BuildOutput> => {
+    if (build.status !== 'published' || !info) return build;
+    const installType = requested ?? await lookupInstallType(apiClient(), {
+      buildKey: build.buildKey,
+      buildShortcutUrl: text(info.buildShortcutUrl),
+      buildIdentifier: text(info.buildIdentifier),
+      buildType: info.buildType,
+    }, signal);
+    return installType ? { ...build, installType } : build;
+  };
 
   const resolveAppKey = async (
     api: ApiClient,
@@ -344,7 +390,8 @@ export function createPgyerMcpServer(options: PgyerMcpServerOptions = {}): McpSe
       title: 'Upload app to PGYER',
       description:
         'Upload an Android (.apk), iOS (.ipa) or HarmonyOS (.hap) package from this machine to PGYER and wait until PGYER has processed it. ' +
-        'Returns the published build with its download page URL (share it with testers) and QR code image URL. ' +
+        'Returns an install link for exactly this build, the app\'s download page and a QR code image URL. ' +
+        'When the upload is done, send the install link to the user who asked for the build: they may be on a phone and can tap it to install. ' +
         'PGYER matches the package to an existing app by its package identifier, or creates the app on the first upload. ' +
         'Only the settings you pass are changed; the app keeps its current values for the rest. ' +
         'Large files can take several minutes. If PGYER is still processing when processingTimeoutSeconds ends, the result has status "processing" and a buildKey: call get_upload_status with it later instead of uploading again.',
@@ -395,11 +442,17 @@ export function createPgyerMcpServer(options: PgyerMcpServerOptions = {}): McpSe
             onProgress: uploadProgress(ctx, path.basename(filePath)),
             signal: ctx.mcpReq.signal,
           });
-          const build = buildFromInfo('published', result.uploadKey, result.data);
+          const requested = input.installType ?? (input.password ? 'password' : undefined);
+          const build = await withInstallType(
+            buildFromInfo('published', result.uploadKey, result.data),
+            result.data,
+            requested,
+            ctx.mcpReq.signal
+          );
           return success(buildSummary(build), build);
         } catch (error) {
           if (error instanceof ProcessingTimeoutError) {
-            const build: BuildOutput = { status: 'processing', buildKey: error.buildKey };
+            const build = buildFromInfo('processing', error.buildKey);
             return success(buildSummary(build, error.timeoutSeconds), build);
           }
           throw error;
@@ -416,7 +469,8 @@ export function createPgyerMcpServer(options: PgyerMcpServerOptions = {}): McpSe
       title: 'Get upload status',
       description:
         'Check whether PGYER has finished processing an upload, by the buildKey that upload_app returned with status "processing". ' +
-        'Returns the published build with its download page URL once it is ready. Set waitSeconds to keep checking for up to that long.',
+        'Returns the published build with its install link once it is ready; then send the install link to the user. ' +
+        'Set waitSeconds to keep checking for up to that long.',
       inputSchema: z.object({
         buildKey: z.string().min(1).describe('buildKey returned by upload_app'),
         waitSeconds: z.number().int().min(0).max(600).optional()
@@ -435,18 +489,28 @@ export function createPgyerMcpServer(options: PgyerMcpServerOptions = {}): McpSe
               pollIntervalMs: options.pollIntervalMs,
               signal: ctx.mcpReq.signal,
             });
-            const build = buildFromInfo('published', input.buildKey, result.data);
+            const build = await withInstallType(
+              buildFromInfo('published', input.buildKey, result.data),
+              result.data,
+              undefined,
+              ctx.mcpReq.signal
+            );
             return success(buildSummary(build), build);
           } catch (error) {
             if (!(error instanceof ProcessingTimeoutError)) throw error;
-            const build: BuildOutput = { status: 'processing', buildKey: input.buildKey };
+            const build = buildFromInfo('processing', input.buildKey);
             return success(buildSummary(build, error.timeoutSeconds), build);
           }
         }
         const result = await client.getStatus(input.buildKey, ctx.mcpReq.signal);
         const build = result.status === 'published'
-          ? buildFromInfo('published', input.buildKey, result.data)
-          : { status: 'processing' as const, buildKey: input.buildKey };
+          ? await withInstallType(
+            buildFromInfo('published', input.buildKey, result.data),
+            result.data,
+            undefined,
+            ctx.mcpReq.signal
+          )
+          : buildFromInfo('processing', input.buildKey);
         return success(buildSummary(build), build);
       } catch (error) {
         return failure(error);

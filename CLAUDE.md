@@ -39,7 +39,8 @@ src/
 │   ├── env.ts               # 环境变量解析
 │   ├── api.ts               # 网络请求封装（域名切换、错误提示）
 │   ├── upload.ts            # 快速上传（CLI 与 MCP 共用）
-│   ├── apps.ts              # 应用设置合并等共用逻辑
+│   ├── apps.ts              # 应用设置合并、安装链接与安装方式等共用逻辑
+│   ├── agent.ts             # 识别调用 CLI 的 AI Agent（仅用于 User-Agent 统计）
 │   └── version.ts           # 版本号与 User-Agent
 ├── mcp/
 │   ├── index.ts             # @pgyer/cli/mcp 导出
@@ -53,7 +54,7 @@ src/
 
 **优先级**: CLI 参数 > 环境变量 > 配置文件
 
-**环境变量**: `PGYER_API_KEY`, `PGYER_OUTPUT_FORMAT`
+**环境变量**: `PGYER_API_KEY`, `PGYER_OUTPUT_FORMAT`, `PGYER_NO_AGENT_TAG`
 
 **配置文件** (`~/.config/pgyer/config.json`):
 

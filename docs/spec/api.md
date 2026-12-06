@@ -12,7 +12,7 @@
 
 **认证方式**：`_api_key` 只放在 POST 表单正文中，任何请求都不得把 API Key 放进 URL（URL 会进入访问日志）。
 
-**User-Agent**：每个请求（API 与 COS 上传）都带 User-Agent：CLI 为 `pgyer-cli/<version> Node/<process.version>`；`pgyer mcp` 为 `pgyer-mcp-server/<version> pgyer-cli/<version> Node/<process.version>`。
+**User-Agent**：每个请求（API 与 COS 上传）都带 User-Agent：CLI 为 `pgyer-cli/<version> Node/<process.version>`；`pgyer mcp` 为 `pgyer-mcp-server/<version> pgyer-cli/<version> Node/<process.version>`。识别到 AI Agent 时末尾加 `(agent: <name>)`，规则见 [MCP 服务器](./mcp.md#user-agent) 与 [配置管理](./config.md#agent-识别)。
 
 **超时**：单个 API 请求 30 秒；不跟随重定向（3xx 视为非 JSON 响应）。
 

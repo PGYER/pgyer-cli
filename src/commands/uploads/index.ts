@@ -1,5 +1,5 @@
 import { type CAC } from 'cac';
-import { FastUploader, loadConfig, type UploadStatusResult } from '../../core';
+import { FastUploader, installPageUrl, loadConfig, type UploadStatusResult } from '../../core';
 import { createLogger, isHuman, reportError } from '../../utils/logger';
 import { createSpinner } from '../../utils/spinner';
 
@@ -40,6 +40,7 @@ function outputStatus(result: UploadStatusResult): void {
     buildIdentifier: data.buildIdentifier,
     shortcut: data.buildShortcutUrl,
     url: data.buildShortcutUrl ? `https://www.pgyer.com/${data.buildShortcutUrl}` : undefined,
+    installUrl: installPageUrl(data.buildKey),
   };
   if (isHuman()) logger.json(output);
   else logger.json(output);

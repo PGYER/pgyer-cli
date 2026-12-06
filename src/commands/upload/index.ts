@@ -1,7 +1,18 @@
 import { type CAC } from 'cac';
 import * as fs from 'fs';
 import * as path from 'path';
-import { loadConfig, FastUploader } from '../../core';
+import pc from 'picocolors';
+import { renderUnicodeCompact } from 'uqr';
+import {
+  ApiClient,
+  FastUploader,
+  INSTALL_TYPE_NAMES,
+  detectAgent,
+  installPageUrl,
+  loadConfig,
+  lookupInstallType,
+  type InstallTypeName,
+} from '../../core';
 import { createLogger, isHuman, reportError } from '../../utils/logger';
 import { createSpinner } from '../../utils/spinner';
 
@@ -20,6 +31,26 @@ interface UploadCliOptions {
   timeout?: string;
   pollInterval?: string;
   wait?: boolean;
+  qr?: boolean;
+}
+
+const INSTALL_NOTES: Partial<Record<InstallTypeName, string>> = {
+  password: "Note: installing needs this app's install password",
+  invite: 'Note: only testers invited to this app can install it',
+};
+
+/**
+ * QR code of the install link, for a person at the terminal to scan with a
+ * phone. Only for interactive human output: an agent reading the output gets
+ * no block art. Light modules are drawn, so the colours are set explicitly
+ * to read on light and dark terminals alike.
+ */
+function installQrCode(installUrl: string): string | undefined {
+  const lines = renderUnicodeCompact(installUrl, { border: 2 }).split('\n');
+  // A wrapped QR code cannot be scanned.
+  if (!process.stdout.columns || process.stdout.columns < (lines[0]?.length ?? 0)) return undefined;
+  const art = lines.map((line) => pc.bgBlack(pc.whiteBright(line))).join('\n');
+  return `${art}\nScan with a phone to install this build`;
 }
 
 function parsePositiveSeconds(value: string | undefined, fallback: number, name: string): number {
@@ -83,6 +114,7 @@ export function registerUploadCommand(cli: CAC): void {
     .option('--timeout <seconds>', 'Seconds to wait for PGYER to process the build after the upload', { default: 600 })
     .option('--poll-interval <seconds>', 'Build processing poll interval in seconds', { default: 3 })
     .option('--no-wait', 'Return after file upload without waiting for processing')
+    .option('--no-qr', 'Do not show the install QR code in the terminal')
     .action(async (file: string, options: UploadCliOptions) => {
       const logger = createLogger();
       const spinner = createSpinner('Preparing upload...');
@@ -142,7 +174,8 @@ export function registerUploadCommand(cli: CAC): void {
         if (buildInstallType === undefined && options.inviteInstall) buildInstallType = 3;
         else if (buildInstallType === undefined && installPassword) buildInstallType = 2;
 
-        const uploader = new FastUploader(loadConfig());
+        const config = loadConfig();
+        const uploader = new FastUploader(config);
         spinner.start();
         const result = await uploader.upload({
           filePath,
@@ -181,13 +214,24 @@ export function registerUploadCommand(cli: CAC): void {
         const url = data.buildShortcutUrl
           ? `https://www.pgyer.com/${data.buildShortcutUrl}`
           : undefined;
+        const installUrl = installPageUrl(data.buildKey);
+        // The install type the user set, else the app's (looked up; optional).
+        const installType = (buildInstallType !== undefined ? INSTALL_TYPE_NAMES[String(buildInstallType)] : undefined)
+          ?? await lookupInstallType(new ApiClient(config), data);
+        const note = installType ? INSTALL_NOTES[installType] : undefined;
         if (isHuman()) {
           logger.text(
             `App: ${data.buildName}\n` +
               `Version: ${data.buildVersion} (Build ${data.buildBuildVersion})\n` +
-              `Build Key: ${data.buildKey}` +
-              (url ? `\nURL: ${url}` : '')
+              `Build Key: ${data.buildKey}\n` +
+              `Install: ${installUrl}` +
+              (url ? `\nURL: ${url}` : '') +
+              (note ? `\n${note}` : '')
           );
+          const qrCode = options.qr !== false && process.stdout.isTTY && !detectAgent()
+            ? installQrCode(installUrl)
+            : undefined;
+          if (qrCode) logger.text(qrCode);
         } else {
           logger.json({
             success: true,
@@ -201,6 +245,8 @@ export function registerUploadCommand(cli: CAC): void {
             buildIdentifier: data.buildIdentifier,
             shortcut: data.buildShortcutUrl,
             url,
+            installUrl,
+            installType,
           });
         }
       } catch (error) {
