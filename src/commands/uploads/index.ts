@@ -41,6 +41,7 @@ function outputStatus(result: UploadStatusResult): void {
     shortcut: data.buildShortcutUrl,
     url: data.buildShortcutUrl ? `https://www.pgyer.com/${data.buildShortcutUrl}` : undefined,
     installUrl: installPageUrl(data.buildKey),
+    qrCodeUrl: data.buildQRCodeURL || undefined,
   };
   if (isHuman()) logger.json(output);
   else logger.json(output);

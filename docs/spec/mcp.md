@@ -68,6 +68,7 @@ pgyer-mcp-server/<cli version> pgyer-cli/<cli version> Node/<process.version> (a
 输出（`structuredContent`）：`status`（`published` 或 `processing`）、`buildKey`、`installUrl`、`appName`、`platform`、`version`、`versionCode`、`buildNumber`、`identifier`、`shortcut`、`downloadPageUrl`（`https://www.pgyer.com/<buildShortcutUrl>`）、`qrCodeUrl`、`installType`、`fileName`、`fileSize`、`createdAt`、`updateDescription`。
 
 - `installUrl`：这一版的安装页 `https://www.pgyer.com/<buildKey>`。这一版就是应用的当前版本时，网站会跳转到应用下载页；不是时，页面直接显示这一版。因此它总是指向刚上传的包，而 `downloadPageUrl` 显示的是应用的当前版本（可能被设置为别的版本）。`processing` 时也返回，处理完成后即可打开。
+- `qrCodeUrl`：`buildInfo` 返回的 `buildQRCodeURL`，二维码图片（PNG），内容为这一版的安装页（带渠道时为该渠道），不是应用下载页。
 - `installType`：`public`/`password`/`invite`。调用时传了 `installType`（或只传了 `password`）就用传入的值；否则发布后用 `/apiv2/app/listMy` 第 1 页（按上传时间倒序，刚上传的应用在最前面）找到 appKey，再用 `/apiv2/app/view` 读取安装方式。任何一步失败都不影响上传结果，只是不返回该字段。不返回安装密码。
 
 返回的第一段文字（`content[0].text`）面向 Agent，第一行就是安装链接，并要求 Agent 把它原样发给用户：
