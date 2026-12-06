@@ -475,7 +475,7 @@ describe('pgyer upload command', () => {
     assert.strictEqual(result.code, 0, result.stderr);
     assert.match(result.stdout, /^Install: https:\/\/www\.pgyer\.com\/build-key$/m);
     assert.match(result.stdout, /^URL: https:\/\/www\.pgyer\.com\/demo$/m);
-    assert.match(result.stdout, /^Note: only testers invited to this app can install it$/m);
+    assert.match(result.stdout, /^Note: only the app's own account and its developer members \(signed in\) can install it; tester members cannot$/m);
     assert.ok(!/[\u2580\u2584\u2588]/.test(result.stdout), 'no QR block art');
     assert.ok(!result.stdout.includes('Scan with a phone'));
   });

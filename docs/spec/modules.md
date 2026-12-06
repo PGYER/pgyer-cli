@@ -204,7 +204,7 @@ Build Key: <buildKey>
 Install: https://www.pgyer.com/<buildKey>
 URL: https://www.pgyer.com/<shortcut>
 Note: installing needs this app's install password      # 安装方式为密码安装时
-Note: only testers invited to this app can install it    # 安装方式为邀请安装时
+Note: only the app's own account and its developer members (signed in) can install it; tester members cannot    # 安装方式为邀请安装时
 <终端二维码>                                              # 见下方规则
 
 # --json（只新增 installUrl、qrCodeUrl、installType，原有字段不变）

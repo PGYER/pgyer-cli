@@ -76,7 +76,7 @@ const buildOutput = z.object({
     .describe('App download page; it shows the app\'s current version, which may be another build'),
   qrCodeUrl: z.string().optional().describe('QR code image (PNG) that opens the install page of this build'),
   installType: INSTALL_TYPE.optional()
-    .describe('Who can install: public, password (needs the app\'s install password) or invite (invited testers only)'),
+    .describe("Who can install: public, password (needs the app's install password) or invite (only the app's own account and its developer members, signed in; tester members cannot)"),
   fileName: z.string().optional(),
   fileSize: z.number().optional().describe('Bytes'),
   createdAt: z.string().optional(),
@@ -199,7 +199,7 @@ function buildFromInfo(status: BuildOutput['status'], buildKey: string, info?: U
 
 const INSTALL_NOTES: Partial<Record<InstallTypeName, string>> = {
   password: 'Installing it needs this app\'s install password, which PGYER does not return here.',
-  invite: 'Only testers invited to this app can install it.',
+  invite: "Only the app's own account and developer members who accepted the invitation can install it, signed in to PGYER; tester members cannot.",
 };
 
 function buildSummary(build: BuildOutput, timeoutSeconds?: number): string {
@@ -400,7 +400,7 @@ export function createPgyerMcpServer(options: PgyerMcpServerOptions = {}): McpSe
         updateDescription: z.string().optional().describe('Release notes for this build, shown on the download page'),
         description: z.string().optional().describe('App description shown on the download page'),
         installType: INSTALL_TYPE.optional().describe(
-          'Who can install: public (anyone with the link), password (needs the install password) or invite (only invited testers). Setting only password implies password.'
+          'Who can install: public (anyone with the link), password (needs the install password) or invite (only the app\'s own account and its developer members, signed in; tester members cannot). Setting only password implies password.'
         ),
         password: z.string().optional().describe('Install password for installType "password"'),
         installStartDate: DATE.optional().describe('First day the build can be installed (YYYY-MM-DD); set together with installEndDate'),
