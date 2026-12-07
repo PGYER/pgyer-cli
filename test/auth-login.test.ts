@@ -45,8 +45,9 @@ function startLogin(args: string[], env: Record<string, string> = {}): LoginRun 
   return { port, done, home };
 }
 
+/** Encode like the PGYER website: base64, with only the pair "+/" replaced. */
 function encode(data: Record<string, string>): string {
-  return Buffer.from(JSON.stringify(data)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
+  return Buffer.from(JSON.stringify(data)).toString('base64').split('+/').join('-_');
 }
 
 function savedConfig(home: string): Record<string, string> | null {
@@ -90,6 +91,20 @@ describe('auth login without a terminal', () => {
     assert.strictEqual(result.code, 0);
     assert.deepStrictEqual(JSON.parse(result.stdout), { success: true, user: 'json-user', ukey: 'u2' });
     assert.match(result.stderr, /"info"/);
+  });
+
+  it('decodes sign-in data that contains "+" (account names with "~" or ">")', async () => {
+    const run = startLogin(['--timeout', '30', '--json']);
+    const port = await run.port;
+    const data = { ukey: 'u4', name: 'ab~', apikey: 'key-789' };
+    assert.match(encode(data), /\+/);
+    const page = await fetch(`http://localhost:${port}/?auth=${encode(data)}`);
+    assert.strictEqual(page.status, 200);
+
+    const result = await run.done;
+    assert.strictEqual(result.code, 0);
+    assert.strictEqual(JSON.parse(result.stdout).user, 'ab~');
+    assert.strictEqual(savedConfig(run.home)?.apiKey, 'key-789');
   });
 
   it('saves nothing when the account has no API key', async () => {

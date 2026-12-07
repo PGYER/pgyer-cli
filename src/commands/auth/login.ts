@@ -76,11 +76,13 @@ async function findAvailablePort(startPort: number, maxAttempts: number = MAX_PO
 }
 
 /**
- * Decode base64url encoded auth data from server
+ * Decode the auth data from the PGYER website. The website sends standard
+ * base64 with only the pair "+/" replaced by "-_", so a lone "+" stays in the
+ * URL, and URLSearchParams reads it as a space. Base64 has no spaces, so a
+ * space is always a "+". (A "+" appears when the account name has "~" or ">".)
  */
 function decodeAuthData(auth: string): AuthData {
-  // Convert base64url back to standard base64
-  const base64 = auth.replace(/-/g, '+').replace(/_/g, '/');
+  const base64 = auth.replace(/ /g, '+').replace(/-/g, '+').replace(/_/g, '/');
   // Add padding if needed
   const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
   const decoded = Buffer.from(padded, 'base64').toString('utf-8');
