@@ -1,6 +1,6 @@
 {
   "name": "@pgyer/cli",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "CLI and MCP server for the PGYER app distribution platform",
   "keywords": [
     "pgyer",

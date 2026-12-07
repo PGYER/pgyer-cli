@@ -4,29 +4,45 @@
 
 ### `pgyer auth login`
 
-网页授权登录，通过本地回调服务器获取 Token。
+网页授权登录，通过本地回调服务器获取 API Key。真人和 AI Agent 都可以运行：命令本身不读取键盘输入，用户只需在浏览器中登录。
+
+**选项**:
+
+- `--timeout <seconds>`：等待浏览器完成登录的最长时间，默认 300 秒
+- `--no-browser`：不自动打开浏览器，只输出登录网址
 
 **流程**:
 
-1. 启动本地 HTTP 服务器，监听端口 3456（可配置）
-2. 调用 `open` 打开浏览器访问 `https://www.pgyer.com/account/api?cli_auth_port=3456`
-3. 用户在浏览器中授权
-4. 浏览器重定向到 `http://localhost:3456/?auth=<base64url>` ，`auth` 参数为 base64url 编码的 JSON：`{ "ukey": "xxx", "name": "xxx", "apikey": "xxx" }`
-5. 本地服务器解析参数，保存到配置文件
-6. 返回成功 HTML，关闭服务器
+1. 设置了 `CI` 环境变量时直接失败：CI 中没有人登录，避免流水线一直等待。提示改用 `PGYER_API_KEY`
+2. 从 3456 开始探测可用端口，启动本地 HTTP 服务器
+3. 向 stderr 输出登录网址 `https://www.pgyer.com/account/api?cli_auth_port=<port>` 和最长等待时间；未指定 `--no-browser` 时调用 `open` 打开浏览器，打开失败不影响等待
+4. 用户在浏览器中登录后，网站重定向到 `http://localhost:<port>/?auth=<data>`，`auth` 参数是 JSON `{ "ukey": "xxx", "name": "xxx", "apikey": "xxx" }` 的 base64 编码。网站只把连续的 `+/` 替换成 `-_`，单独的 `+` 留在网址中，读取查询参数时会变成空格，所以解码前把空格还原成 `+`（账户名含 `~` 或 `>` 时会出现 `+`）
+5. `apikey` 为空（账户还没有 API Key，例如新注册的账户、闲置后被回收或已停用默认 Key）时不保存配置；浏览器页面和 CLI 都提示先在 https://www.pgyer.com/account/api 生成 API Key，再重新登录
+6. 保存到配置文件（权限 600），返回成功页面，关闭服务器
+7. 超时仍未收到回调时关闭服务器，以 `TIMEOUT` 错误退出，退出码 1
+
+**AI Agent 运行**:
+
+- 命令会一直等到用户在浏览器中完成登录或超时。Agent 应在后台运行，或把工具调用的超时设得比 `--timeout` 更长
+- Agent 把 stderr 中的登录网址告诉用户；浏览器必须与 CLI 在同一台电脑上，远程机器或容器中无法用这种方式登录
+- 输出中不包含 API Key
 
 **输出**:
 
 ```bash
+# stderr（--json 时为 {"info":{"message":"..."}}）
+Open this URL to sign in to PGYER: https://www.pgyer.com/account/api?cli_auth_port=3456
+Waiting up to 5 minutes for you to sign in in the browser...
+
 # 默认
+✔ Login successful! Logged in as username <uKey>
+
+# --json
 {
   "success": true,
   "user": "username",
   "ukey": "<uKey>"
 }
-
-# --human
-✔ Login successful! Logged in as username <uKey>
 ```
 
 ### `pgyer auth logout`

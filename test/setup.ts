@@ -35,7 +35,9 @@ export function restoreConfig(backup: string | null): void {
     if (!fs.existsSync(configDir)) {
       fs.mkdirSync(configDir, { recursive: true });
     }
-    fs.writeFileSync(configPath, backup, 'utf-8');
+    // The real config holds an API key: keep it readable only by the owner.
+    fs.writeFileSync(configPath, backup, { encoding: 'utf-8', mode: 0o600 });
+    fs.chmodSync(configPath, 0o600);
   }
 }
 
@@ -60,7 +62,8 @@ export function saveTestConfig(config: Record<string, unknown>): void {
     fs.mkdirSync(configDir, { recursive: true });
   }
 
-  fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf-8');
+  fs.writeFileSync(configPath, JSON.stringify(config, null, 2), { encoding: 'utf-8', mode: 0o600 });
+  fs.chmodSync(configPath, 0o600);
 }
 
 /**

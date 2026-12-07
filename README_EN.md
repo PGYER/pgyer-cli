@@ -173,8 +173,9 @@ so AI clients can upload packages and look up apps and versions. It
 authenticates like the CLI: `PGYER_API_KEY` first, then the credentials saved
 by `pgyer auth login`.
 
-Sign in first, in your own terminal window (do not ask the agent to run it).
-The API key is saved on this computer, so client configurations do not need it:
+Sign in first. You can run the command yourself or let the agent run it: it
+prints a sign-in URL and waits for you to sign in in the browser. The API key is
+saved on this computer, so client configurations do not need it:
 
 ```bash
 npx -y @pgyer/cli auth login
@@ -263,8 +264,19 @@ MCP messages go to stdout; diagnostics go to stderr.
 | `pgyer auth token` | Show the active token in redacted form |
 | `pgyer auth token --reveal` | Explicitly reveal the complete active token |
 
-Browser login requires an interactive terminal. In CI and other
-non-interactive environments, use `PGYER_API_KEY`.
+Browser login does not need an interactive terminal, so an AI agent can run it:
+
+- The sign-in URL goes to stderr and a browser opens; `--no-browser` only prints
+  the URL.
+- The command waits for you to sign in in the browser, for up to 300 seconds by
+  default (`--timeout <seconds>`). Agents should run it in the background or
+  with a longer tool timeout.
+- The browser must be on the same computer as the CLI. On a remote machine or in
+  a container, use `PGYER_API_KEY`.
+- If the account has no API key yet (for example, a new account), it asks you to
+  create one on https://www.pgyer.com/account/api first.
+- In CI, use `PGYER_API_KEY`. When the `CI` environment variable is set,
+  `auth login` fails at once instead of waiting.
 
 ### Apps
 

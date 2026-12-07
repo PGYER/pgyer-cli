@@ -162,8 +162,8 @@ pgyer uploads wait "$UPLOAD_KEY" \
 直接上传安装包、查询应用和版本。认证方式与 CLI 相同：优先读取 `PGYER_API_KEY`，
 否则使用 `pgyer auth login` 保存的凭证。
 
-先在自己的终端窗口中登录（不要让 Agent 代为运行）。API Key 会保存在本机，客户端配置中
-无需填写：
+先登录。可以自己在终端中运行，也可以让 Agent 运行：命令会输出登录网址，并等待您在浏览器中
+完成登录。API Key 会保存在本机，客户端配置中无需填写：
 
 ```bash
 npx -y @pgyer/cli auth login
@@ -248,7 +248,14 @@ MCP 服务器不提供删除工具，也不会返回安装密码。stdout 只输
 | `pgyer auth token` | 脱敏显示当前 Token |
 | `pgyer auth token --reveal` | 显式显示完整 Token |
 
-浏览器登录要求交互式终端。CI 和其他非交互环境应使用 `PGYER_API_KEY`。
+浏览器登录不需要交互式终端，AI Agent 也可以运行：
+
+- 登录网址输出到 stderr，并自动打开浏览器；`--no-browser` 只输出网址。
+- 命令等待您在浏览器中完成登录，默认最长 300 秒，可用 `--timeout <秒>` 修改。Agent 应在后台运行，
+  或把工具调用的超时设得更长。
+- 浏览器必须与 CLI 在同一台电脑上。远程机器或容器中请使用 `PGYER_API_KEY`。
+- 账户还没有 API Key 时（例如新注册的账户），会提示先在 https://www.pgyer.com/account/api 生成。
+- CI 中请使用 `PGYER_API_KEY`。设置了 `CI` 环境变量时，`auth login` 会直接失败，不会等待。
 
 ### 应用管理
 

@@ -77,7 +77,7 @@ pgyer mcp                       # stdio MCP 服务器
 
 ## 6. 核心逻辑
 
-**auth login**: 本地 HTTP 服务器 (端口 3456 起自动探测可用端口) → 浏览器授权 → 回调 `/?auth=<base64url>` (JSON: `{ ukey, name, apikey }`) → 保存并关闭。
+**auth login**: 本地 HTTP 服务器 (端口 3456 起自动探测可用端口) → 浏览器授权 → 回调 `/?auth=<base64>` (JSON: `{ ukey, name, apikey }`；网站只把 `+/` 替换成 `-_`，单独的 `+` 读出来是空格，解码前还原) → 保存并关闭。
 
 **构建**: `bin: {"pgyer": "./dist/index.js"}`，`exports["./mcp"]` 指向 `dist/mcp.js`，tsup 开启 minify + bundle。
 
